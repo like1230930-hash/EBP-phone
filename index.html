@@ -456,13 +456,13 @@
 </head>
 <body>
 
-    /* 新增：手機版頂部導航列 */
+    <!-- 手機版頂部導航列 -->
     <div class="mobile-header">
         <h1>實證護理 (EBP) 看板</h1>
         <button class="menu-toggle" onclick="toggleSidebar()">☰</button>
     </div>
 
-    /* 新增：手機版遮罩 */
+    <!-- 手機版遮罩 -->
     <div class="sidebar-overlay" onclick="toggleSidebar()"></div>
 
     <!-- 左側導航欄 -->
@@ -472,52 +472,52 @@
             <div class="en-title">Evidence-Based Practice Dashboard</div>
             <p>臨床情境：無 BCMA、無智慧輸液幫浦之替代策略分析<br>
         <span style="font-family: 'Andale Mono', monospace; opacity: 0.7; font-size: 0.8em;">Clinical Scenario: Non-BCMA & Non-Smart Pump Strategies</span></p>
-    </div>
-    <ul class="nav-list">
-        <li class="nav-item active" onclick="switchTab(this, 'paper1')">
-            1. 雙人核對防錯的有效性
-            <span class="nav-en">Effectiveness of Double Checking (Koyama, 2020)</span>
-        </li>
-        <li class="nav-item" onclick="switchTab(this, 'paper2')">
-            2. 兒科給藥異常介入措施
-            <span class="nav-en">Pediatric Error Interventions (Koeck, 2021)</span>
-        </li>
-        <li class="nav-item" onclick="switchTab(this, 'paper3')">
-            3. 兒童給藥異常系統性回顧
-            <span class="nav-en">Pediatric MAEs Review (Ameer, 2015)</span>
-        </li>
-        <li class="nav-item" onclick="switchTab(this, 'paper4')">
-            4. 輸液設備流速準確性分析
-            <span class="nav-en">Flow Rate Accuracy (Atanda, 2023)</span>
-        </li>
-        <li class="nav-item" onclick="switchTab(this, 'paper5')">
-            5. 住院靜脈給藥異常的系統性原因
-            <span class="nav-en">Systemic Causes of Errors (Kuitunen, 2021)</span>
-        </li>
-        <li class="nav-item" onclick="switchTab(this, 'paper6')">
-            6. PRIME 靜脈治療安全倡議
-            <span class="nav-en">PRIME Safety Initiative (Giri, 2023)</span>
-        </li>
-        <li class="nav-item" onclick="switchTab(this, 'paper7')">
-            7. 智慧幫浦相關之給藥錯誤頻率
-            <span class="nav-en">Smart Pump Error Frequency (Schnock, 2016)</span>
-        </li>
-        <li class="nav-item" onclick="switchTab(this, 'paper8')">
-            8. 減少給藥期間中斷的介入效果
-            <span class="nav-en">Reducing Interruptions (Zhang, 2025)</span>
-        </li>
-        <li class="nav-item" onclick="switchTab(this, 'paper9')">
-            9. 護理師減少成人急性病房給藥錯誤
-            <span class="nav-en">Nurses Reducing MAEs (Eze, 2025)</span>
-        </li>
-        <li class="nav-item" onclick="switchTab(this, 'paper10')">
-            10. 靜脈給藥錯誤與預防系統演進
-            <span class="nav-en">Evolution of IV MAEs (Kuitunen, 2022)</span>
-        </li>
-    </ul>
-</aside>
+        </div>
+        <ul class="nav-list">
+            <li class="nav-item active" onclick="switchTab(this, 'paper1')">
+                1. 雙人核對防錯的有效性
+                <span class="nav-en">Effectiveness of Double Checking (Koyama, 2020)</span>
+            </li>
+            <li class="nav-item" onclick="switchTab(this, 'paper2')">
+                2. 兒科給藥異常介入措施
+                <span class="nav-en">Pediatric Error Interventions (Koeck, 2021)</span>
+            </li>
+            <li class="nav-item" onclick="switchTab(this, 'paper3')">
+                3. 兒童給藥異常系統性回顧
+                <span class="nav-en">Pediatric MAEs Review (Ameer, 2015)</span>
+            </li>
+            <li class="nav-item" onclick="switchTab(this, 'paper4')">
+                4. 輸液設備流速準確性分析
+                <span class="nav-en">Flow Rate Accuracy (Atanda, 2023)</span>
+            </li>
+            <li class="nav-item" onclick="switchTab(this, 'paper5')">
+                5. 住院靜脈給藥異常的系統性原因
+                <span class="nav-en">Systemic Causes of Errors (Kuitunen, 2021)</span>
+            </li>
+            <li class="nav-item" onclick="switchTab(this, 'paper6')">
+                6. PRIME 靜脈治療安全倡議
+                <span class="nav-en">PRIME Safety Initiative (Giri, 2023)</span>
+            </li>
+            <li class="nav-item" onclick="switchTab(this, 'paper7')">
+                7. 智慧幫浦相關之給藥錯誤頻率
+                <span class="nav-en">Smart Pump Error Frequency (Schnock, 2016)</span>
+            </li>
+            <li class="nav-item" onclick="switchTab(this, 'paper8')">
+                8. 減少給藥期間中斷的介入效果
+                <span class="nav-en">Reducing Interruptions (Zhang, 2025)</span>
+            </li>
+            <li class="nav-item" onclick="switchTab(this, 'paper9')">
+                9. 護理師減少成人急性病房給藥錯誤
+                <span class="nav-en">Nurses Reducing MAEs (Eze, 2025)</span>
+            </li>
+            <li class="nav-item" onclick="switchTab(this, 'paper10')">
+                10. 靜脈給藥錯誤與預防系統演進
+                <span class="nav-en">Evolution of IV MAEs (Kuitunen, 2022)</span>
+            </li>
+        </ul>
+    </aside>
 
-<!-- 右側主內容區 -->
+    <!-- 右側主內容區 -->
     <main class="main-content" id="main-content">
         
         <!-- 五色圖例說明 -->

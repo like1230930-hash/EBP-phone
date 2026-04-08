@@ -1,0 +1,1372 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IV 給藥安全：實證護理交互看板 / IV Medication Safety Dashboard</title>
+    <style>
+        :root {
+            --navy-blue: #0f172a;
+            --navy-blue-light: #1e293b;
+            --off-white: #fdfbf7;
+            --text-main: #334155;
+            
+            /* 五色標註系統定義 */
+            --bg-yellow: #fef08a; /* 研究目的與 PICO */
+            --text-yellow: #854d0e;
+            
+            --bg-red: #fecaca; /* 高風險藥物定義與異常類型 */
+            --text-red: #991b1b;
+            
+            --bg-blue: #bfdbfe; /* 多元介入策略（非硬體） */
+            --text-blue: #1e3a8a;
+            
+            --bg-green: #bbf7d0; /* 數據成效 */
+            --text-green: #166534;
+            
+            --bg-purple: #e9d5ff; /* 臨床限制與無設備建議 */
+            --text-purple: #6b21a8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            /* 基礎設定為黑體 (Heiti)，確保所有中文皆套用此無襯線字體 */
+            font-family: 'PingFang TC', 'Heiti TC', 'Microsoft JhengHei', '微軟正黑體', sans-serif;
+            background-color: var(--off-white);
+            color: var(--text-main);
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+            flex-direction: row; /* 預設桌面版為橫向排列 */
+        }
+
+        /* 英文專屬字體設定 */
+        .en-text, .nav-en, .en-title, .paper-meta, .color-legend-en, .pico-en, .column-title-en {
+            font-family: 'Andale Mono', monospace;
+        }
+
+        .en-text {
+            font-size: 0.85em;
+            color: #475569;
+            margin-top: 6px;
+            margin-bottom: 20px;
+            line-height: 1.6;
+        }
+
+        .zh-text {
+            line-height: 1.8;
+            margin-bottom: 4px;
+            font-size: 1.05rem;
+        }
+
+        /* 手機版頂部導航列 (預設隱藏，只在小螢幕顯示) */
+        .mobile-header {
+            display: none;
+            background-color: var(--navy-blue);
+            color: white;
+            padding: 15px 20px;
+            align-items: center;
+            justify-content: space-between;
+            z-index: 1000;
+        }
+
+        .mobile-header h1 {
+            font-size: 1.1rem;
+            margin: 0;
+        }
+
+        .menu-toggle {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+
+        /* 左側導航欄 */
+        .sidebar {
+            width: 380px;
+            background-color: var(--navy-blue);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            flex-shrink: 0;
+            transition: transform 0.3s ease; /* 為手機版抽屜效果加入過渡 */
+        }
+
+        .sidebar-header {
+            padding: 24px 20px;
+            background-color: #020617;
+            border-bottom: 1px solid #334155;
+        }
+
+        .sidebar-header h1 {
+            font-size: 1.25rem;
+            line-height: 1.5;
+            color: #e2e8f0;
+            font-weight: 600;
+        }
+        
+        .sidebar-header .en-title {
+            font-size: 0.85rem;
+            color: #38bdf8;
+            margin-top: 4px;
+        }
+
+        .sidebar-header p {
+            font-size: 0.9rem;
+            color: #94a3b8;
+            margin-top: 12px;
+            line-height: 1.5;
+        }
+
+        .nav-list {
+            list-style: none;
+            padding: 10px 0;
+        }
+
+        .nav-item {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--navy-blue-light);
+            cursor: pointer;
+            transition: background-color 0.2s;
+            font-size: 0.95rem;
+            line-height: 1.5;
+        }
+
+        .nav-item:hover {
+            background-color: var(--navy-blue-light);
+        }
+
+        .nav-item.active {
+            background-color: #38bdf8;
+            color: #0f172a;
+            font-weight: 600;
+        }
+        
+        .nav-item .nav-en {
+            display: block;
+            font-size: 0.75rem;
+            margin-top: 4px;
+            opacity: 0.8;
+        }
+
+        .nav-item.active .nav-en {
+            color: #0f172a;
+        }
+
+        .nav-item.disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        /* 右側主內容區 */
+        .main-content {
+            flex-grow: 1;
+            padding: 40px;
+            overflow-y: auto;
+            background-color: var(--off-white);
+            position: relative; /* 給手機版遮罩定位用 */
+        }
+
+        .content-section {
+            display: none;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .content-section.active {
+            display: block;
+            animation: fadeIn 0.4s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 內容排版 */
+        .paper-title {
+            font-size: 1.5rem;
+            color: var(--navy-blue);
+            margin-bottom: 8px;
+            line-height: 1.3;
+            font-family: 'Andale Mono', monospace;
+        }
+
+        .paper-title-zh {
+            font-size: 1.4rem;
+            color: #0284c7;
+            margin-bottom: 12px;
+            border-bottom: 2px solid var(--navy-blue);
+            padding-bottom: 10px;
+            font-weight: 700;
+        }
+
+        .paper-meta {
+            color: #64748b;
+            font-style: italic;
+            margin-bottom: 30px;
+            font-size: 1rem;
+        }
+
+        /* 表格響應式容器 */
+        .table-responsive {
+            width: 100%;
+            overflow-x: auto;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+            background: white;
+            border-radius: 8px; /* 稍微導角 */
+        }
+
+        /* PICO 表格 */
+        .pico-table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px; /* 確保在手機上不會擠成一團，而是可以滾動 */
+        }
+
+        .pico-table th, .pico-table td {
+            border: 1px solid #cbd5e1;
+            padding: 12px 16px;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        .pico-table th {
+            background-color: var(--navy-blue-light);
+            color: white;
+            font-weight: 600;
+            width: 18%;
+            white-space: nowrap;
+        }
+
+        .pico-en {
+            display: block;
+            font-size: 0.85em;
+            color: #64748b;
+            margin-top: 4px;
+        }
+
+        /* 左右欄佈局 */
+        .split-layout {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 40px;
+        }
+
+        .column {
+            background: white;
+            padding: 24px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+            border: 1px solid #e2e8f0;
+        }
+
+        .column-title {
+            font-size: 1.3rem;
+            color: var(--navy-blue);
+            margin-bottom: 4px;
+            font-weight: 700;
+        }
+        
+        .column-title-en {
+            font-size: 0.9rem;
+            color: #64748b;
+            margin-bottom: 16px;
+            border-bottom: 1px solid #e2e8f0;
+            padding-bottom: 8px;
+        }
+
+        /* 五色標註標籤 */
+        .hl-yellow { background-color: var(--bg-yellow); color: var(--text-yellow); padding: 2px 4px; border-radius: 4px; font-weight: 600; }
+        .hl-red { background-color: var(--bg-red); color: var(--text-red); padding: 2px 4px; border-radius: 4px; font-weight: 600; }
+        .hl-blue { background-color: var(--bg-blue); color: var(--text-blue); padding: 2px 4px; border-radius: 4px; font-weight: 600; }
+        .hl-green { background-color: var(--bg-green); color: var(--text-green); padding: 2px 4px; border-radius: 4px; font-weight: 600; }
+        .hl-purple { background-color: var(--bg-purple); color: var(--text-purple); padding: 2px 4px; border-radius: 4px; font-weight: 600; }
+
+        /* 專家批註樣式 */
+        .expert-note {
+            margin-bottom: 24px;
+        }
+        
+        .expert-note h4 {
+            color: #0f172a;
+            margin-bottom: 4px;
+            font-size: 1.15rem;
+            font-weight: 700;
+        }
+
+        .alt-plan {
+            background-color: #f0fdf4;
+            border-left: 5px solid #22c55e;
+            padding: 16px;
+            margin-top: 20px;
+            border-radius: 0 8px 8px 0;
+        }
+
+        .alt-plan h4 {
+            color: #166534;
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            font-weight: 700;
+        }
+
+        /* 評分區塊 */
+        .rating-box {
+            background-color: var(--navy-blue);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        .stars {
+            color: #fbbf24;
+            font-size: 1.5rem;
+            letter-spacing: 2px;
+            margin: 10px 0;
+            font-family: 'Andale Mono', monospace;
+        }
+        
+        .legend-container {
+            background: white;
+            border: 1px dashed #cbd5e1;
+            padding: 16px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+        }
+        
+        .color-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            font-size: 0.95rem;
+        }
+        
+        .color-legend div { 
+            padding: 6px 12px; 
+            border-radius: 6px; 
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.1s ease;
+            user-select: none;
+        }
+        
+        .color-legend div:active {
+            transform: scale(0.95);
+        }
+
+        .color-legend-en { 
+            display: block; 
+            font-size: 0.75em; 
+            opacity: 0.8; 
+            margin-top: 2px;
+        }
+
+        /* 手機版選單遮罩 */
+        .sidebar-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 998; /* 在側邊欄下方，在主內容上方 */
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        /* ================= RWD 響應式設定 ================= */
+        @media (max-width: 768px) {
+            body {
+                flex-direction: column; /* 讓頂部導航和主要內容垂直排列 */
+            }
+
+            .mobile-header {
+                display: flex; /* 顯示手機版頂部導航 */
+            }
+
+            /* 側邊欄變為抽屜式選單 */
+            .sidebar {
+                position: fixed;
+                top: 0;
+                left: -320px; /* 預設隱藏在左側畫面外 */
+                width: 320px; /* 稍微縮小寬度 */
+                height: 100vh;
+                z-index: 999;
+                box-shadow: 2px 0 10px rgba(0,0,0,0.5);
+            }
+
+            /* 側邊欄開啟狀態 */
+            .sidebar.open {
+                left: 0;
+            }
+            
+            /* 顯示遮罩 */
+            .sidebar-overlay.active {
+                display: block;
+                opacity: 1;
+            }
+
+            .main-content {
+                padding: 20px; /* 減少手機版的邊距 */
+            }
+
+            /* 左右欄改為上下堆疊 */
+            .split-layout {
+                grid-template-columns: 1fr; /* 單欄 */
+                gap: 20px; /* 減少間距 */
+            }
+
+            /* 字體與觸控優化 */
+            .zh-text {
+                font-size: 1.1rem; /* 手機端字體微調放大 */
+            }
+            
+            .paper-title {
+                font-size: 1.3rem; /* 標題稍微縮小適應螢幕 */
+            }
+
+            .paper-title-zh {
+                font-size: 1.2rem;
+            }
+
+            .nav-item {
+                padding: 18px 20px; /* 加大按鈕間距，方便手指點擊 */
+            }
+            
+            .color-legend div {
+                font-size: 0.9rem; /* 圖例稍微縮小，避免換太多行 */
+                padding: 8px 10px; /* 增加觸控面積 */
+            }
+        }
+    </style>
+</head>
+<body>
+
+    /* 新增：手機版頂部導航列 */
+    <div class="mobile-header">
+        <h1>實證護理 (EBP) 看板</h1>
+        <button class="menu-toggle" onclick="toggleSidebar()">☰</button>
+    </div>
+
+    /* 新增：手機版遮罩 */
+    <div class="sidebar-overlay" onclick="toggleSidebar()"></div>
+
+    <!-- 左側導航欄 -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <h1>實證護理 (EBP) 看板</h1>
+            <div class="en-title">Evidence-Based Practice Dashboard</div>
+            <p>臨床情境：無 BCMA、無智慧輸液幫浦之替代策略分析<br>
+        <span style="font-family: 'Andale Mono', monospace; opacity: 0.7; font-size: 0.8em;">Clinical Scenario: Non-BCMA & Non-Smart Pump Strategies</span></p>
+    </div>
+    <ul class="nav-list">
+        <li class="nav-item active" onclick="switchTab(this, 'paper1')">
+            1. 雙人核對防錯的有效性
+            <span class="nav-en">Effectiveness of Double Checking (Koyama, 2020)</span>
+        </li>
+        <li class="nav-item" onclick="switchTab(this, 'paper2')">
+            2. 兒科給藥異常介入措施
+            <span class="nav-en">Pediatric Error Interventions (Koeck, 2021)</span>
+        </li>
+        <li class="nav-item" onclick="switchTab(this, 'paper3')">
+            3. 兒童給藥異常系統性回顧
+            <span class="nav-en">Pediatric MAEs Review (Ameer, 2015)</span>
+        </li>
+        <li class="nav-item" onclick="switchTab(this, 'paper4')">
+            4. 輸液設備流速準確性分析
+            <span class="nav-en">Flow Rate Accuracy (Atanda, 2023)</span>
+        </li>
+        <li class="nav-item" onclick="switchTab(this, 'paper5')">
+            5. 住院靜脈給藥異常的系統性原因
+            <span class="nav-en">Systemic Causes of Errors (Kuitunen, 2021)</span>
+        </li>
+        <li class="nav-item" onclick="switchTab(this, 'paper6')">
+            6. PRIME 靜脈治療安全倡議
+            <span class="nav-en">PRIME Safety Initiative (Giri, 2023)</span>
+        </li>
+        <li class="nav-item" onclick="switchTab(this, 'paper7')">
+            7. 智慧幫浦相關之給藥錯誤頻率
+            <span class="nav-en">Smart Pump Error Frequency (Schnock, 2016)</span>
+        </li>
+        <li class="nav-item" onclick="switchTab(this, 'paper8')">
+            8. 減少給藥期間中斷的介入效果
+            <span class="nav-en">Reducing Interruptions (Zhang, 2025)</span>
+        </li>
+        <li class="nav-item" onclick="switchTab(this, 'paper9')">
+            9. 護理師減少成人急性病房給藥錯誤
+            <span class="nav-en">Nurses Reducing MAEs (Eze, 2025)</span>
+        </li>
+        <li class="nav-item" onclick="switchTab(this, 'paper10')">
+            10. 靜脈給藥錯誤與預防系統演進
+            <span class="nav-en">Evolution of IV MAEs (Kuitunen, 2022)</span>
+        </li>
+    </ul>
+</aside>
+
+<!-- 右側主內容區 -->
+    <main class="main-content" id="main-content">
+        
+        <!-- 五色圖例說明 -->
+        <div class="legend-container">
+            <div class="color-legend">
+                <div class="hl-yellow" onclick="scrollToHighlight('hl-yellow')">研究目的與 PICO <span class="color-legend-en">Aim & PICO</span></div>
+                <div class="hl-red" onclick="scrollToHighlight('hl-red')">高風險藥物/異常類型 <span class="color-legend-en">High-Risk & Error Types</span></div>
+                <div class="hl-blue" onclick="scrollToHighlight('hl-blue')">非硬體多元介入策略 <span class="color-legend-en">Non-Hardware Strategies</span></div>
+                <div class="hl-green" onclick="scrollToHighlight('hl-green')">數據成效 <span class="color-legend-en">Efficacy Data</span></div>
+                <div class="hl-purple" onclick="scrollToHighlight('hl-purple')">臨床限制/無設備建議 <span class="color-legend-en">Limitations & Suggestions</span></div>
+            </div>
+        </div>
+
+        <!-- ==================== Paper 1 ==================== -->
+        <section id="paper1" class="content-section active">
+            <h2 class="paper-title">Effectiveness of double checking to reduce medication administration errors: a systematic review</h2>
+            <h3 class="paper-title-zh">雙人核對降低給藥錯誤的有效性：系統性回顧</h3>
+            <p class="paper-meta">Koyama et al. (2020) | BMJ Quality & Safety</p>
+
+            <div class="table-responsive">
+                <table class="pico-table">
+                    <tr>
+                        <th>P (對象) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Population</span></th>
+                        <td>住院病人 (涵蓋成人與兒科) <span class="pico-en">Inpatients (Adults & Pediatrics)</span></td>
+                    </tr>
+                    <tr>
+                        <th>I (介入) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Intervention</span></th>
+                        <td>實施雙人核對流程 <span class="pico-en">Implementation of Double Checking</span></td>
+                    </tr>
+                    <tr>
+                        <th>C (對照) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Comparison</span></th>
+                        <td>單人核對或常規標準護理 <span class="pico-en">Single checking or standard care</span></td>
+                    </tr>
+                    <tr>
+                        <th>O (結果) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Outcome</span></th>
+                        <td>給藥錯誤發生率 <span class="pico-en">Medication Administration Errors (MAEs) incidence</span></td>
+                    </tr>
+                </table>
+            </div>
+
+            <div class="split-layout">
+                <div class="column">
+                    <h3 class="column-title">重點摘要與文獻擷取</h3>
+                    <div class="column-title-en">Key Summary & Excerpts</div>
+                    
+                    <p class="zh-text"><span class="hl-yellow">本系統性文獻回顧旨在評估雙人核對對於降低住院病人給藥錯誤的有效性。</span>研究指出，雖然雙人核對被廣泛應用，但其標準定義在各醫院間存在極大差異。<span class="hl-red">在處理高風險藥物（如：胰島素、抗凝血劑、靜脈注射化療藥物）時，劑量計算錯誤與輸液速率設定錯誤是最常見的異常類型。</span></p>
+                    <p class="en-text">This systematic review aims to evaluate the effectiveness of double-checking in reducing MAEs for inpatients. While widely used, its standard definition varies greatly across hospitals. When handling high-alert medications (e.g., insulin, anticoagulants, IV chemotherapy), dose calculation and infusion rate setting errors are the most common anomalies.</p>
+
+                    <p class="zh-text">文獻特別強調了<span class="hl-blue">「獨立雙人核對 (Independent Double-Checking, IDC)」與「引導式核對 (Primed checking)」的差異。獨立核對要求第二位護理師在不知道第一位護理師計算結果的情況下，重新從頭計算劑量與速率。</span></p>
+                    <p class="en-text">The literature specifically emphasizes the difference between "Independent Double-Checking (IDC)" and "Primed checking." IDC requires the second nurse to recalculate the dose and rate from scratch without knowing the first nurse's calculation results.</p>
+
+                    <p class="zh-text">研究數據顯示，<span class="hl-green">嚴格執行的獨立雙人核對可顯著攔截高達 95% 的潛在人為計算錯誤</span>。然而，<span class="hl-purple">最大的臨床限制在於「確認偏誤 (Confirmation bias)」，當人員短缺或業務繁忙時，獨立核對常流於形式，變成口頭應答的無效核對。</span></p>
+                    <p class="en-text">Data shows that strictly enforced IDC can intercept up to 95% of potential human calculation errors. However, the major clinical limitation is "confirmation bias"; during staff shortages or heavy workloads, independent checking often devolves into a mere formality of verbal agreement.</p>
+                </div>
+
+                <div class="column">
+                    <h3 class="column-title">專家深度批註</h3>
+                    <div class="column-title-en">Expert Annotations</div>
+                    
+                    <div class="expert-note">
+                        <h4>邏輯分析 <span class="en-text" style="font-size: 0.8em; color:#64748b; font-weight:normal; margin:0;">Logical Analysis</span></h4>
+                        <p class="zh-text">雙人核對在缺乏條碼給藥系統 (BCMA) 的環境中是最後一道防線。但文獻點出痛點：如果第二個人只是看著第一個人的配藥單說「對」，這不叫核對，這叫背書。唯有「獨立計算（盲測）」才能打破確認偏誤。</p>
+                        <p class="en-text">Double-checking is the last line of defense in an environment lacking BCMA. The literature highlights a critical pain point: if the second person merely looks at the prep sheet and agrees, it's an endorsement, not a check. Only "independent blind calculation" breaks confirmation bias.</p>
+                    </div>
+                    
+                    <div class="alt-plan">
+                        <h4>【臨床替代方案】</h4>
+                        <div class="en-text" style="font-size: 0.9em; color:#166534; margin: 0 0 12px 0; font-weight: bold;">Clinical Alternative Plans</div>
+                        
+                        <p class="zh-text" style="font-weight: 700;">針對無 BCMA 與無 Smart Pump 設備的對策：</p>
+                        <ol style="margin-left: 20px; margin-top: 10px;">
+                            <li class="zh-text"><span class="hl-blue">強制「盲算」機制：</span>在病歷或給藥單上設計遮蔽欄位，第一位護理師抽藥後只留下空安瓿與醫囑。第二位護理師必須在「不知道前人抽了多少 c.c.」的情況下，自行說出應抽劑量與欲設定滴數。
+                                <p class="en-text" style="margin-top: 4px;">Mandatory "Blind Calculation" Mechanism: Design masked fields on the MAR. After the first nurse draws the medication, only the empty ampoule and order are left. The second nurse must independently state the required dose and drop rate without knowing the previously drawn volume.</p>
+                            </li>
+                            <li class="zh-text"><span class="hl-purple">限制雙人核對範圍：</span>避免「凡事皆雙核」導致彈性疲乏。僅針對本院定義之「Top 5 高警示靜脈藥物」要求最高等級的獨立雙人核對。
+                                <p class="en-text" style="margin-top: 4px;">Limit Double-Checking Scope: Avoid "alert fatigue" caused by double-checking everything. Mandate the highest level of IDC exclusively for the hospital's defined "Top 5 High-Alert IV Medications."</p>
+                            </li>
+                        </ol>
+                    </div>
+
+                    <div class="rating-box">
+                        <h4>臨床可複製性評分 <span class="en-text" style="font-size: 0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Reproducibility Rating</span></h4>
+                        <div class="stars">★★★★☆ (4/5)</div>
+                        <p class="zh-text" style="font-size: 0.95rem; margin:0;">無需任何硬體成本，但極度考驗單位護理文化與主管稽核決心。</p>
+                        <p class="en-text" style="color:#cbd5e1; margin: 4px 0 0 0;">Requires zero hardware cost but highly challenges nursing culture and managerial audit determination.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== Paper 2 ==================== -->
+        <section id="paper2" class="content-section">
+            <h2 class="paper-title">Interventions to Reduce Medication Dispensing, Administration, and Monitoring Errors in Pediatric Professional Healthcare Settings</h2>
+            <h3 class="paper-title-zh">降低兒科醫療環境中給藥異常的介入措施</h3>
+            <p class="paper-meta">Koeck et al. (2021) | Frontiers in Pediatrics</p>
+
+            <div class="table-responsive">
+                <table class="pico-table">
+                    <tr>
+                        <th>P (對象) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Population</span></th>
+                        <td>專業醫療環境中的兒科病患 <span class="pico-en">Pediatric patients in professional healthcare settings</span></td>
+                    </tr>
+                    <tr>
+                        <th>I (介入) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Intervention</span></th>
+                        <td>減少給藥、調劑與監測錯誤之多元介入措施 <span class="pico-en">Interventions reducing dispensing, administration, and monitoring errors</span></td>
+                    </tr>
+                    <tr>
+                        <th>C (對照) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Comparison</span></th>
+                        <td>常規護理 (實施介入措施前) <span class="pico-en">Standard care (pre-intervention)</span></td>
+                    </tr>
+                    <tr>
+                        <th>O (結果) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Outcome</span></th>
+                        <td>給藥錯誤率降低幅度 <span class="pico-en">Medication error reduction rate</span></td>
+                    </tr>
+                </table>
+            </div>
+
+            <div class="split-layout">
+                <div class="column">
+                    <h3 class="column-title">重點摘要與文獻擷取</h3>
+                    <div class="column-title-en">Key Summary & Excerpts</div>
+                    
+                    <p class="zh-text"><span class="hl-yellow">本系統性回顧探討兒科病房中降低給藥各階段錯誤的介入措施。</span>兒科族群因需依據體重或體表面積進行劑量計算，<span class="hl-red">給藥劑量錯誤 (10 倍數計算錯誤) 佔了兒科給藥異常的極大比例，且常發生在靜脈輸液的稀釋與投與階段。</span></p>
+                    <p class="en-text">This systematic review explores interventions to reduce medication errors across all stages in pediatric wards. Because pediatric dosing requires calculations based on weight or body surface area, 10-fold calculation errors account for a massive proportion of pediatric anomalies, frequently occurring during IV dilution and administration.</p>
+
+                    <p class="zh-text">研究統整了多項有效且不依賴高科技的<span class="hl-blue">多元介入策略，包括：實施標準化給藥濃度表、使用預印醫囑表單 (Pre-printed order forms)、引進臨床藥師參與病房查房、以及給藥時穿著「請勿打擾」的視覺警示背心。</span></p>
+                    <p class="en-text">The study compiled several effective, low-tech multimodal interventions, including: implementing standardized concentration charts, using pre-printed order forms, involving clinical pharmacists in ward rounds, and wearing "do not disturb" visual warning vests during administration.</p>
+
+                    <p class="zh-text">部分研究結果表明，<span class="hl-green">綜合實施標準化濃度清單與護理人員再教育後，兒科給藥錯誤率顯著下降了 40% 至 60%。</span>然而，<span class="hl-purple">在缺乏自動化調配設備的醫院，人工抽藥的稀釋過程依然是難以完全消除的系統性風險節點。</span></p>
+                    <p class="en-text">Results indicated that combining standardized concentration lists with nurse re-education decreased pediatric medication error rates significantly by 40% to 60%. However, in hospitals lacking automated compounding devices, the manual dilution process remains a systemic risk node that is difficult to eliminate entirely.</p>
+                </div>
+
+                <div class="column">
+                    <h3 class="column-title">專家深度批註</h3>
+                    <div class="column-title-en">Expert Annotations</div>
+                    
+                    <div class="expert-note">
+                        <h4>邏輯分析 <span class="en-text" style="font-size: 0.8em; color:#64748b; font-weight:normal; margin:0;">Logical Analysis</span></h4>
+                        <p class="zh-text">兒科是給藥錯誤的重災區，10倍數誤差（如 0.1mg 抽成 1mg）足以致命。既然沒有智慧幫浦來做劑量上下限的攔截防錯 (DERS)，我們必須把防線往前推移到「計算」與「稀釋」階段。</p>
+                        <p class="en-text">Pediatrics is a critical zone for MAEs; a 10-fold error (e.g., drawing 1mg instead of 0.1mg) can be fatal. Lacking smart pumps with Dose Error Reduction Systems (DERS) to intercept out-of-limit doses, we must shift our defensive line forward to the "calculation" and "dilution" stages.</p>
+                    </div>
+                    
+                    <div class="alt-plan">
+                        <h4>【臨床替代方案】</h4>
+                        <div class="en-text" style="font-size: 0.9em; color:#166534; margin: 0 0 12px 0; font-weight: bold;">Clinical Alternative Plans</div>
+                        
+                        <p class="zh-text" style="font-weight: 700;">針對無 BCMA 與無 Smart Pump 設備的對策：</p>
+                        <ol style="margin-left: 20px; margin-top: 10px;">
+                            <li class="zh-text"><span class="hl-blue">建立「傻瓜級」標準濃度對照表：</span>廢除護理師自行換算體重的步驟。由藥劑科製作「體重對應抽取 c.c. 數」的快速對照護貝卡，掛在每一台工作車上。
+                                <p class="en-text" style="margin-top: 4px;">"Idiot-Proof" Standard Concentration Charts: Eliminate the step of nurses performing manual weight conversions. The pharmacy department should create laminated "weight-to-mL" quick-reference cards and hang them on every medication cart.</p>
+                            </li>
+                            <li class="zh-text"><span class="hl-blue">給藥紅區/黃色警示帶：</span>在護理站劃設「靜脈藥物配製專區」。規定當護理師在該區配藥時，<span class="hl-purple">任何人絕對禁止出聲打斷，以物理空間取代昂貴的軟體阻絕中斷。</span>
+                                <p class="en-text" style="margin-top: 4px;">Red Zone/Yellow Warning Tape: Designate an "IV Medication Prep Zone" at the nursing station. It must be strictly enforced that when a nurse is prepping meds in this area, no one is allowed to interrupt, using physical space to replace expensive software interruption blockers.</p>
+                            </li>
+                        </ol>
+                    </div>
+
+                    <div class="rating-box">
+                        <h4>臨床可複製性評分 <span class="en-text" style="font-size: 0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Reproducibility Rating</span></h4>
+                        <div class="stars">★★★★★ (5/5)</div>
+                        <p class="zh-text" style="font-size: 0.95rem; margin:0;">標準化清單與空間規劃成本極低，對於缺乏電子系統的醫院是立即見效的強力防護網。</p>
+                        <p class="en-text" style="color:#cbd5e1; margin: 4px 0 0 0;">Standardized lists and spatial planning have extremely low costs, providing a highly effective, immediate safety net for hospitals lacking electronic systems.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== Paper 3 ==================== -->
+        <section id="paper3" class="content-section">
+            <h2 class="paper-title">Systematic literature review of hospital medication administration errors in children</h2>
+            <h3 class="paper-title-zh">醫院兒童給藥錯誤之系統性文獻回顧</h3>
+            <p class="paper-meta">Ameer et al. (2015) | Integrated Pharmacy Research and Practice</p>
+
+            <div class="table-responsive">
+                <table class="pico-table">
+                    <tr>
+                        <th>P (對象) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Population</span></th>
+                        <td>住院兒童病患 <span class="pico-en">Hospitalized children</span></td>
+                    </tr>
+                    <tr>
+                        <th>I (介入) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Intervention</span></th>
+                        <td>分析給藥錯誤之類型與防範措施 <span class="pico-en">Analysis of MAE types and preventive measures</span></td>
+                    </tr>
+                    <tr>
+                        <th>C (對照) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Comparison</span></th>
+                        <td>無特定對照組 (觀察性研究回顧) <span class="pico-en">N/A (Observational review)</span></td>
+                    </tr>
+                    <tr>
+                        <th>O (結果) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Outcome</span></th>
+                        <td>給藥錯誤之發生率與主要成因 <span class="pico-en">Incidence and main causes of MAEs</span></td>
+                    </tr>
+                </table>
+            </div>
+
+            <div class="split-layout">
+                <div class="column">
+                    <h3 class="column-title">重點摘要與文獻擷取</h3>
+                    <div class="column-title-en">Key Summary & Excerpts</div>
+                    
+                    <p class="zh-text"><span class="hl-yellow">本研究旨在系統性回顧醫院兒童給藥錯誤 (MAEs) 的發生率與性質。</span>給藥是防止患者受傷害的最後安全網。<span class="hl-red">文獻指出，給藥錯誤在靜脈注射 (IV) 中發生率最高，常見異常包括給藥時間錯誤、劑量錯誤（尤其是 10 倍差異）、給藥速率錯誤以及藥物不相容。</span></p>
+                    <p class="en-text">This study aims to systematically review the incidence and nature of MAEs in hospitalized children. Administration is the final safety net to prevent patient harm. The literature indicates that IV administration has the highest error rate, with common anomalies including wrong time, wrong dose (especially 10-fold discrepancies), wrong rate, and drug incompatibility.</p>
+
+                    <p class="zh-text">為了改善此現狀，研究建議採取<span class="hl-blue">非硬體技術性的策略：增強護理人員的藥理學教育訓練、優化單位的給藥流程、並在病歷上使用明確的 Tall Man 字母（如 DOBUTamine 與 DOPamine）以防視覺混淆。</span></p>
+                    <p class="en-text">To improve this situation, the study recommends adopting non-hardware strategies: enhancing nurses' pharmacological education/training, optimizing unit administration workflows, and utilizing explicit Tall Man lettering (e.g., DOBUTamine vs. DOPamine) on medical records to prevent visual confusion.</p>
+
+                    <p class="zh-text">文獻中部分專案指出，<span class="hl-green">實施專注給藥流程訓練與定期臨床稽核後，靜脈給藥速率錯誤事件可顯著減少。</span>不過，<span class="hl-purple">若病房完全仰賴重力滴注 (Gravity infusion) 且無幫浦監控，護理師面對多條輸液管路時的視覺疲勞，是目前最大的限制。</span></p>
+                    <p class="en-text">Some projects in the literature noted that implementing focused administration workflow training and regular clinical audits significantly reduced IV rate error events. However, if wards rely entirely on gravity infusion without pump monitoring, nurses' visual fatigue when managing multiple IV lines remains the greatest limitation.</p>
+                </div>
+
+                <div class="column">
+                    <h3 class="column-title">專家深度批註</h3>
+                    <div class="column-title-en">Expert Annotations</div>
+                    
+                    <div class="expert-note">
+                        <h4>邏輯分析 <span class="en-text" style="font-size: 0.8em; color:#64748b; font-weight:normal; margin:0;">Logical Analysis</span></h4>
+                        <p class="zh-text">這篇文獻直接點出最大痛點：依賴重力滴注且管路複雜。沒有幫浦的警報提醒，藥物滴注過快或不相容沉澱的風險極高。解決方案必須從「視覺管理」與「流程拆解」著手。</p>
+                        <p class="en-text">This literature directly highlights the biggest pain point: reliance on gravity infusion combined with complex IV lines. Without pump alarms, the risk of infusing too rapidly or incompatible precipitation is extremely high. Solutions must originate from "visual management" and "workflow deconstruction."</p>
+                    </div>
+                    
+                    <div class="alt-plan">
+                        <h4>【臨床替代方案】</h4>
+                        <div class="en-text" style="font-size: 0.9em; color:#166534; margin: 0 0 12px 0; font-weight: bold;">Clinical Alternative Plans</div>
+                        
+                        <p class="zh-text" style="font-weight: 700;">針對無 BCMA 與無 Smart Pump 設備的對策：</p>
+                        <ol style="margin-left: 20px; margin-top: 10px;">
+                            <li class="zh-text"><span class="hl-blue">管路追蹤標籤系統 (Line Tracing Tags)：</span>推行「起點到終點」的標籤法。在點滴袋、點滴管中段及靠近病人端，貼上同色標籤，避免管路交纏而調整錯滴注器。
+                                <p class="en-text" style="margin-top: 4px;">Line Tracing Tag System: Implement a "start-to-finish" tagging method. Attach identically colored tags at the IV bag, middle of the tubing, and near the patient's end to prevent nurses from adjusting the wrong drip chamber due to tangled lines.</p>
+                            </li>
+                            <li class="zh-text"><span class="hl-purple">手動滴數輔助對照尺：</span>沒有幫浦自動算速率，可製作「滴數換算透明直尺」附掛在點滴架旁。護理師直接拿尺對照 15 秒內水滴數是否在安全範圍。
+                                <p class="en-text" style="margin-top: 4px;">Manual Drip Rate Reference Ruler: Lacking pumps to calculate rates automatically, create a "transparent drip-conversion ruler" attached to the IV pole. Nurses can directly use the ruler to verify if the number of drops falling within 15 seconds is within the safe range.</p>
+                            </li>
+                        </ol>
+                    </div>
+
+                    <div class="rating-box">
+                        <h4>臨床可複製性評分 <span class="en-text" style="font-size: 0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Reproducibility Rating</span></h4>
+                        <div class="stars">★★★★☆ (4/5)</div>
+                        <p class="zh-text" style="font-size: 0.95rem; margin:0;">管路顏色標籤是極度便宜且直覺的防呆機制，能大幅降低無機器環境下的給藥錯亂風險。</p>
+                        <p class="en-text" style="color:#cbd5e1; margin: 4px 0 0 0;">Color-coded line tags are an incredibly cheap and intuitive poka-yoke (mistake-proofing) mechanism, drastically reducing the risk of medication mix-ups in non-automated environments.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== Paper 4 ==================== -->
+        <section id="paper4" class="content-section">
+            <h2 class="paper-title">Flow rate accuracy of infusion devices within healthcare settings: a systematic review</h2>
+            <h3 class="paper-title-zh">醫療環境中輸液設備流速準確性：系統性回顧</h3>
+            <p class="paper-meta">Atanda et al. (2023) | Therapeutic Advances in Drug Safety</p>
+
+            <div class="table-responsive">
+                <table class="pico-table">
+                    <tr>
+                        <th>P (對象) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Population</span></th>
+                        <td>接受靜脈輸液治療的住院病人 <span class="pico-en">Inpatients receiving IV fluid therapy</span></td>
+                    </tr>
+                    <tr>
+                        <th>I (介入) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Intervention</span></th>
+                        <td>評估重力輸液套組與設備的流速準確性 <span class="pico-en">Evaluating flow rate accuracy of gravity infusion sets and devices</span></td>
+                    </tr>
+                    <tr>
+                        <th>C (對照) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Comparison</span></th>
+                        <td>不同設備或常規標準 <span class="pico-en">Different devices or standard care</span></td>
+                    </tr>
+                    <tr>
+                        <th>O (結果) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Outcome</span></th>
+                        <td>流速準確度與影響流速的因素 <span class="pico-en">Flow rate accuracy and influencing factors</span></td>
+                    </tr>
+                </table>
+            </div>
+
+            <div class="split-layout">
+                <div class="column">
+                    <h3 class="column-title">重點摘要與文獻擷取</h3>
+                    <div class="column-title-en">Key Summary & Excerpts</div>
+                    
+                    <p class="zh-text"><span class="hl-yellow">本系統性回顧旨在確定重力輸液套組與輸液設備的流速準確性。</span>安全的靜脈輸液需要精確的給藥速率，<span class="hl-red">大約五分之一的患者因靜脈輸液給藥不當而遭受併發症。</span></p>
+                    <p class="en-text">This systematic review aims to determine the flow rate accuracy of gravity infusion sets and infusion devices. Safe delivery of IV fluids requires precise administration rates; approximately one in five patients suffer complications due to inappropriate IV fluid administration.</p>
+
+                    <p class="zh-text">研究指出，在缺乏精密輸液幫浦的環境下，<span class="hl-blue">影響重力輸液流速準確性的物理因素非常多，包含：靜脈壓力改變、溶液黏度差異、液面高度差、以及管路折疊。</span>這些因素可能導致高達 10% 到 20% 的流速偏差。</p>
+                    <p class="en-text">The study indicates that in environments lacking precise infusion pumps, numerous physical factors affect gravity infusion flow rate accuracy, including: changes in venous pressure, fluid viscosity differences, hydrostatic height differences, and tubing kinks. These factors can lead to flow rate deviations of up to 10% to 20%.</p>
+
+                    <p class="zh-text"><span class="hl-green">當實施標準化的重力套組選用，並嚴格控制病患姿勢與點滴高度時，流速誤差可被控制在較安全的範圍內。</span>然而，<span class="hl-purple">對於高警示藥物而言，單靠人力計算與肉眼監控重力滴注，仍無法達到如同機器般的恆定速率。</span></p>
+                    <p class="en-text">When standardized gravity sets are selected and strict control over patient posture and IV height is maintained, flow rate errors can be controlled within a safer range. However, for high-alert medications, relying solely on human calculation and visual monitoring of gravity drips still cannot achieve machine-like constant rates.</p>
+                </div>
+
+                <div class="column">
+                    <h3 class="column-title">專家深度批註</h3>
+                    <div class="column-title-en">Expert Annotations</div>
+                    
+                    <div class="expert-note">
+                        <h4>邏輯分析 <span class="en-text" style="font-size: 0.8em; color:#64748b; font-weight:normal; margin:0;">Logical Analysis</span></h4>
+                        <p class="zh-text">重力滴注極易受到外在物理條件改變而失準（例如病人去上個廁所，滴數就變了）。無自動化設備時，我們無法依賴機器示警，必須靠人力主動介入並強化對物理變數的管理。</p>
+                        <p class="en-text">Gravity drips are highly susceptible to inaccuracy due to external physical changes (e.g., the drip rate changes if the patient goes to the bathroom). Without automated devices, we cannot rely on machine alarms; we must rely on proactive human intervention and strengthen the management of physical variables.</p>
+                    </div>
+                    
+                    <div class="alt-plan">
+                        <h4>【臨床替代方案】</h4>
+                        <div class="en-text" style="font-size: 0.9em; color:#166534; margin: 0 0 12px 0; font-weight: bold;">Clinical Alternative Plans</div>
+                        
+                        <p class="zh-text" style="font-weight: 700;">針對無 BCMA 與無 Smart Pump 設備的對策：</p>
+                        <ol style="margin-left: 20px; margin-top: 10px;">
+                            <li class="zh-text"><span class="hl-blue">統一重力輸液套組規格：</span>全院統一採購具備「精密流量調節器 (Dial-A-Flow)」的輸液管路，取代傳統的滾輪式滑夾，讓護理師能直接轉動刻度設定 ml/hr，大幅減少人工計算滴數的誤差。
+                                <p class="en-text" style="margin-top: 4px;">Standardize Gravity Sets Specifications: Hospital-wide procurement of IV tubing equipped with "Dial-A-Flow" precision regulators, replacing traditional roller clamps. This allows nurses to directly turn a dial to set ml/hr, drastically reducing manual drop calculation errors.</p>
+                            </li>
+                            <li class="zh-text"><span class="hl-purple">落實點滴查核打卡制：</span>既然無法依賴幫浦，便在點滴袋上貼附「時間標記膠帶 (Time-strip tape)」。護理師每小時巡視時，確認液面是否落在對應的時間刻度上，及早發現流速過快或過慢。
+                                <p class="en-text" style="margin-top: 4px;">Implement IV Check-in System: Since pumps aren't available, attach "Time-strip tape" to IV bags. During hourly rounds, nurses verify if the fluid level aligns with the corresponding time mark, enabling early detection of overly fast or slow flow rates.</p>
+                            </li>
+                        </ol>
+                    </div>
+
+                    <div class="rating-box">
+                        <h4>臨床可複製性評分 <span class="en-text" style="font-size: 0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Reproducibility Rating</span></h4>
+                        <div class="stars">★★★★★ (5/5)</div>
+                        <p class="zh-text" style="font-size: 0.95rem; margin:0;">使用時間標記膠帶與精密流量調節器是低科技但極具防護力的手段。</p>
+                        <p class="en-text" style="color:#cbd5e1; margin: 4px 0 0 0;">Using time-strip tapes and Dial-A-Flow regulators are low-tech but highly protective measures.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== Paper 5 ==================== -->
+        <section id="paper5" class="content-section">
+            <h2 class="paper-title">Systemic Causes of In-Hospital Intravenous Medication Errors: A Systematic Review</h2>
+            <h3 class="paper-title-zh">住院靜脈給藥異常的系統性原因：系統性回顧</h3>
+            <p class="paper-meta">Kuitunen et al. (2021) | Journal of Patient Safety</p>
+
+            <div class="table-responsive">
+                <table class="pico-table">
+                    <tr>
+                        <th>P (對象) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Population</span></th>
+                        <td>醫院內靜脈給藥流程 <span class="pico-en">In-hospital IV medication processes</span></td>
+                    </tr>
+                    <tr>
+                        <th>I (介入) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Intervention</span></th>
+                        <td>識別系統性給藥錯誤之根本原因 <span class="pico-en">Identifying root systemic causes of medication errors</span></td>
+                    </tr>
+                    <tr>
+                        <th>C (對照) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Comparison</span></th>
+                        <td>N/A</td>
+                    </tr>
+                    <tr>
+                        <th>O (結果) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Outcome</span></th>
+                        <td>給藥、處方與配製階段之系統性風險 <span class="pico-en">Systemic risks in administration, prescribing, and preparation phases</span></td>
+                    </tr>
+                </table>
+            </div>
+
+            <div class="split-layout">
+                <div class="column">
+                    <h3 class="column-title">重點摘要與文獻擷取</h3>
+                    <div class="column-title-en">Key Summary & Excerpts</div>
+                    
+                    <p class="zh-text"><span class="hl-yellow">本研究透過系統性回顧，旨在找出醫院靜脈給藥發生異常的「系統性根本原因」。</span>結果顯示，給藥 (Administration)、處方 (Prescribing) 與配製 (Preparation) 是最容易發生系統性錯誤的三個階段。</p>
+                    <p class="en-text">Through a systematic review, this study aims to identify the "systemic root causes" of IV medication anomalies in hospitals. Results show that Administration, Prescribing, and Preparation are the three phases most prone to systemic errors.</p>
+
+                    <p class="zh-text"><span class="hl-red">導致這些錯誤的關鍵原因包括：缺乏確保高警示藥物安全的具體措施、護理人員對特定藥物知識不足、複雜的人工計算任務，以及雙人核對程序的失效。</span>特別是在病房端自行稀釋藥物時風險最高。</p>
+                    <p class="en-text">Key causes leading to these errors include: insufficient actions to secure safe use of high-alert medications, nurses' lack of knowledge regarding specific drugs, complex manual calculation tasks, and failures in double-checking procedures. The risk is highest especially during ward-level drug dilution.</p>
+
+                    <p class="zh-text">文獻建議建立<span class="hl-blue">系統性的防禦機制，包含推行全院標準化濃度、盡可能使用預先混和 (Pre-mixed) 的即用型藥物、並透過跨團隊查房來彌補知識落差。</span><span class="hl-purple">但在資源匱乏或無中心靜脈調配室 (IV admixture service) 的醫院，第一線人員仍需承擔高風險的自行調配壓力。</span></p>
+                    <p class="en-text">The literature recommends establishing systemic defense mechanisms, including: implementing hospital-wide standardized concentrations, using pre-mixed ready-to-use drugs whenever possible, and bridging knowledge gaps through interdisciplinary rounds. However, in under-resourced hospitals lacking IV admixture services, frontline staff still bear the high-risk pressure of self-compounding.</p>
+                </div>
+
+                <div class="column">
+                    <h3 class="column-title">專家深度批註</h3>
+                    <div class="column-title-en">Expert Annotations</div>
+                    
+                    <div class="expert-note">
+                        <h4>邏輯分析 <span class="en-text" style="font-size: 0.8em; color:#64748b; font-weight:normal; margin:0;">Logical Analysis</span></h4>
+                        <p class="zh-text">錯誤往往來自系統的弱點而非個人的不小心。當我們沒有電子防護網（如 BCMA）時，每一次「在護理站人工抽藥稀釋」都是在挑戰系統的極限。防錯的最高境界是「消除這個步驟」。</p>
+                        <p class="en-text">Errors usually stem from systemic weaknesses rather than individual carelessness. When we lack electronic safety nets (like BCMA), every "manual drawing and dilution at the nursing station" challenges the system's limits. The highest level of mistake-proofing is "eliminating the step."</p>
+                    </div>
+                    
+                    <div class="alt-plan">
+                        <h4>【臨床替代方案】</h4>
+                        <div class="en-text" style="font-size: 0.9em; color:#166534; margin: 0 0 12px 0; font-weight: bold;">Clinical Alternative Plans</div>
+                        
+                        <p class="zh-text" style="font-weight: 700;">針對無 BCMA 與無 Smart Pump 設備的對策：</p>
+                        <ol style="margin-left: 20px; margin-top: 10px;">
+                            <li class="zh-text"><span class="hl-blue">採購預先配製的高警示藥物：</span>針對本院最常出錯的 IV 藥物（如 KCL 鉀離子、Heparin 肝素），建議藥委會直接採購廠商調配好的 Ready-to-use 軟袋輸液。將調配風險轉嫁給藥廠，從源頭切斷人工計算與抽取的失誤可能。
+                                <p class="en-text" style="margin-top: 4px;">Procure Pre-mixed High-Alert Meds: For the hospital's most error-prone IV drugs (e.g., KCL, Heparin), advise the Pharmacy Committee to procure commercially prepared Ready-to-use infusion bags. Transferring the compounding risk to manufacturers cuts off manual calculation and drawing errors at the source.</p>
+                            </li>
+                            <li class="zh-text"><span class="hl-purple">設立獨立計算區與白板核對：</span>若非得自行調配，禁止在走廊或病人床邊計算劑量。護理站應配置一塊「計算專用白板」，計算過程必須寫在白板上讓第二人肉眼覆核，取代空中抓藥式的口頭詢問。
+                                <p class="en-text" style="margin-top: 4px;">Establish Isolated Calculation Zones & Whiteboard Verification: If self-compounding is unavoidable, forbid dose calculations in hallways or at bedside. The nursing station should feature a "calculation-only whiteboard" where the math must be written out for a second person to visually verify, replacing verbal guesswork.</p>
+                            </li>
+                        </ol>
+                    </div>
+
+                    <div class="rating-box">
+                        <h4>臨床可複製性評分 <span class="en-text" style="font-size: 0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Reproducibility Rating</span></h4>
+                        <div class="stars">★★★★☆ (4/5)</div>
+                        <p class="zh-text" style="font-size: 0.95rem; margin:0;">採購預混藥物會增加些微成本，但在無設備環境下，這是降低致死性給藥錯誤最有效的「系統性屏障」。</p>
+                        <p class="en-text" style="color:#cbd5e1; margin: 4px 0 0 0;">Procuring pre-mixed drugs adds slight costs, but in a non-automated environment, it is the most effective "systemic barrier" to reducing fatal MAEs.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== Paper 6 ==================== -->
+        <section id="paper6" class="content-section">
+            <h2 class="paper-title">Preventing Risks of Infections and Medication Errors in IV therapy (PRIME): a patient safety initiative</h2>
+            <h3 class="paper-title-zh">預防靜脈治療中感染與給藥錯誤之風險 (PRIME)：病人安全倡議</h3>
+            <p class="paper-meta">Giri et al. (2023) | British Journal of Nursing</p>
+
+            <div class="table-responsive">
+                <table class="pico-table">
+                    <tr>
+                        <th>P (對象) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Population</span></th>
+                        <td>亞洲地區醫院之臨床護理人員 <span class="pico-en">Clinical nursing staff in Asian hospitals</span></td>
+                    </tr>
+                    <tr>
+                        <th>I (介入) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Intervention</span></th>
+                        <td>標準化 6 個月培訓計畫 (PRIME) <span class="pico-en">Standardized 6-month training program (PRIME)</span></td>
+                    </tr>
+                    <tr>
+                        <th>C (對照) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Comparison</span></th>
+                        <td>實施培訓計畫前 <span class="pico-en">Pre-intervention phase</span></td>
+                    </tr>
+                    <tr>
+                        <th>O (結果) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Outcome</span></th>
+                        <td>藥物配製與管路管理之遵從率 <span class="pico-en">Compliance in med prep & vascular access management</span></td>
+                    </tr>
+                </table>
+            </div>
+
+            <div class="split-layout">
+                <div class="column">
+                    <h3 class="column-title">重點摘要與文獻擷取</h3>
+                    <div class="column-title-en">Key Summary & Excerpts</div>
+                    
+                    <p class="zh-text"><span class="hl-yellow">本研究探討 PRIME 計畫於醫院的實施成效。</span> <span class="hl-red">給藥錯誤與靜脈治療引發的感染併發症，是醫院內兩大最嚴重的可避免不良事件。</span></p>
+                    <p class="en-text">This study explores the effectiveness of implementing the PRIME program in hospitals. Medication errors and IV therapy-induced infectious complications are two of the most severe avoidable adverse events in hospitals.</p>
+
+                    <p class="zh-text">該倡議不依賴高科技硬體，而是<span class="hl-blue">透過 JCI 顧問建立一套標準化培訓，先訓練出「醫院安全種子教師 (Safety champions)」，再由他們去培訓第一線護理人員。</span></p>
+                    <p class="en-text">Instead of relying on high-tech hardware, this initiative used JCI consultants to establish a standardized training program to <span class="hl-blue">first train "hospital safety champions," who then trained frontline nurses.</span></p>
+
+                    <p class="zh-text"><span class="hl-green">結果顯示，實施後護理人員對於藥物配製與血管通路裝置管理的遵從率整體顯著提升了 29%。</span> <span class="hl-purple">此計畫強而有力地證明，不依賴硬體升級，單靠標準化培訓、賦權種子教師與持續的同儕稽核，即能大幅提升病人安全。</span></p>
+                    <p class="en-text">Results showed an overall 29% significant increase in compliance with medication preparation and vascular access device management. This program strongly proves that patient safety can be vastly improved without hardware upgrades, relying solely on standardized training, empowering champions, and continuous peer audits.</p>
+                </div>
+
+                <div class="column">
+                    <h3 class="column-title">專家深度批註</h3>
+                    <div class="column-title-en">Expert Annotations</div>
+                    
+                    <div class="expert-note">
+                        <h4>邏輯分析 <span class="en-text" style="font-size: 0.8em; color:#64748b; font-weight:normal; margin:0;">Logical Analysis</span></h4>
+                        <p class="zh-text">在資源受限的環境，與其要求全院同時改變習慣，不如採用「Train-the-Trainer (培訓講師)」模式。由單位內部具備熱忱的資深學姊擔任種子，降低變革阻力並建立持續性。</p>
+                        <p class="en-text">In resource-constrained environments, instead of demanding simultaneous hospital-wide habit changes, adopt a "Train-the-Trainer" model. Using passionate senior nurses as seeds within the unit lowers resistance to change and establishes sustainability.</p>
+                    </div>
+                    
+                    <div class="alt-plan">
+                        <h4>【臨床替代方案】</h4>
+                        <div class="en-text" style="font-size: 0.9em; color:#166534; margin: 0 0 12px 0; font-weight: bold;">Clinical Alternative Plans</div>
+                        
+                        <p class="zh-text" style="font-weight: 700;">針對無 BCMA 與無 Smart Pump 設備的對策：</p>
+                        <ol style="margin-left: 20px; margin-top: 10px;">
+                            <li class="zh-text"><span class="hl-blue">建立「給藥安全種子教師」制度：</span>每個護理站遴選一名種子教師，給予特殊識別徽章。他們不負責責罵，而是負責每月示範正確無菌配藥與 5 權核對流程，發揮同儕影響力。
+                                <p class="en-text" style="margin-top: 4px;">Establish "Med Safety Champions": Select a champion for each nursing station and provide a special badge. They do not reprimand; instead, they demonstrate proper aseptic prep and 5-rights checking monthly, leveraging peer influence.</p>
+                            </li>
+                            <li class="zh-text"><span class="hl-purple">實施無懲罰性的同儕稽核：</span>利用「Just Culture (公正文化)」原則，每週進行一次 10 分鐘的同儕互相稽核，發現錯誤時以「流程討論」取代「個人懲處」，鼓勵誠實面對人為盲點。
+                                <p class="en-text" style="margin-top: 4px;">Non-punitive Peer Audits: Utilize "Just Culture" principles. Conduct 10-minute weekly peer-to-peer audits. When errors are found, replace "individual punishment" with "process discussion," encouraging honesty regarding human blind spots.</p>
+                            </li>
+                        </ol>
+                    </div>
+
+                    <div class="rating-box">
+                        <h4>臨床可複製性評分 <span class="en-text" style="font-size: 0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Reproducibility Rating</span></h4>
+                        <div class="stars">★★★★☆ (4/5)</div>
+                        <p class="zh-text" style="font-size: 0.95rem; margin:0;">培育種子教師成本低，但需要護理長強力的支持與不究責的安全文化才能成功。</p>
+                        <p class="en-text" style="color:#cbd5e1; margin: 4px 0 0 0;">Cultivating champions is low-cost, but requires strong Head Nurse support and a blame-free safety culture to succeed.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== Paper 7 ==================== -->
+        <section id="paper7" class="content-section">
+            <h2 class="paper-title">The frequency of intravenous medication administration errors related to smart infusion pumps: a multihospital observational study</h2>
+            <h3 class="paper-title-zh">智慧輸液幫浦相關之靜脈給藥錯誤頻率：多中心觀察性研究</h3>
+            <p class="paper-meta">Schnock et al. (2016) | BMJ Quality & Safety</p>
+
+            <div class="table-responsive">
+                <table class="pico-table">
+                    <tr>
+                        <th>P (對象) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Population</span></th>
+                        <td>配備智慧輸液幫浦之醫院病患 <span class="pico-en">Patients in hospitals equipped with smart pumps</span></td>
+                    </tr>
+                    <tr>
+                        <th>I (介入) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Intervention</span></th>
+                        <td>直接觀察法評估給藥流程 <span class="pico-en">Direct observation assessing administration workflow</span></td>
+                    </tr>
+                    <tr>
+                        <th>C (對照) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Comparison</span></th>
+                        <td>N/A</td>
+                    </tr>
+                    <tr>
+                        <th>O (結果) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Outcome</span></th>
+                        <td>科技介入後的殘存給藥錯誤頻率 <span class="pico-en">Residual MAE frequency after tech intervention</span></td>
+                    </tr>
+                </table>
+            </div>
+
+            <div class="split-layout">
+                <div class="column">
+                    <h3 class="column-title">重點摘要與文獻擷取</h3>
+                    <div class="column-title-en">Key Summary & Excerpts</div>
+                    
+                    <p class="zh-text"><span class="hl-yellow">本研究旨在評估已導入高科技智慧輸液幫浦的醫院中，靜脈給藥錯誤的實際發生頻率。</span>這打破了「有機器就安全」的迷思。</p>
+                    <p class="en-text">This study evaluates the actual frequency of IV MAEs in hospitals that have already implemented high-tech smart infusion pumps. This breaks the myth that "having machines guarantees safety."</p>
+
+                    <p class="zh-text"><span class="hl-red">結果驚人地發現，即使有智慧幫浦的劑量防錯系統 (DERS)，仍頻繁發生人為設定錯誤、管路接錯通道 (Wrong channel)、以及護理師因疲勞而忽略警報 (Alert override)。</span></p>
+                    <p class="en-text">Surprisingly, even with the pumps' Dose Error Reduction Systems (DERS), manual setting errors, connecting to the wrong channel, and nurses ignoring alarms due to fatigue (alert override) still occurred frequently.</p>
+
+                    <p class="zh-text"><span class="hl-blue">研究透過直接臨床觀察法指出，科技無法完全防堵「管路物理混亂」與「未遵守標準作業程序」的盲區。</span> <span class="hl-green">這項觀察性證據強烈表明，即使投資了昂貴設備，系統的安全性終究取決於人類行為的落實。</span> <span class="hl-purple">對於無幫浦的醫院而言，這意味著我們應當將有限資源集中於「優化護理人員工作流程與視覺確認機制」。</span></p>
+                    <p class="en-text">Direct clinical observations pointed out that technology cannot completely block blind spots like "physical line confusion" and "non-compliance with SOPs." This evidence strongly suggests that even with expensive equipment, system safety ultimately relies on human behavior. For hospitals without pumps, this implies focusing limited resources on "optimizing nurse workflows and visual confirmation mechanisms."</p>
+                </div>
+
+                <div class="column">
+                    <h3 class="column-title">專家深度批註</h3>
+                    <div class="column-title-en">Expert Annotations</div>
+                    
+                    <div class="expert-note">
+                        <h4>邏輯分析 <span class="en-text" style="font-size: 0.8em; color:#64748b; font-weight:normal; margin:0;">Logical Analysis</span></h4>
+                        <p class="zh-text">這篇文獻給了沒有智慧幫浦的醫院一劑強心針：高科技會帶來新的錯誤型態（如警報疲勞）。與其哀嘆沒有好設備，不如回歸基本功，強化「人機介面」中最核心的「人」的流程紀律。</p>
+                        <p class="en-text">This literature is a shot of confidence for hospitals without smart pumps: high-tech brings new error types (e.g., alarm fatigue). Instead of lamenting the lack of equipment, return to basics and strengthen the workflow discipline of the "human" core within the interface.</p>
+                    </div>
+                    
+                    <div class="alt-plan">
+                        <h4>【臨床替代方案】</h4>
+                        <div class="en-text" style="font-size: 0.9em; color:#166534; margin: 0 0 12px 0; font-weight: bold;">Clinical Alternative Plans</div>
+                        
+                        <p class="zh-text" style="font-weight: 700;">針對無 BCMA 與無 Smart Pump 設備的對策：</p>
+                        <ol style="margin-left: 20px; margin-top: 10px;">
+                            <li class="zh-text"><span class="hl-blue">物理管路觸摸追溯法 (Physical Tactile Tracing)：</span>規定護理師在給藥前，手指必須「從點滴袋一路順著管子摸到病人端的靜脈留置針」。用觸覺加上視覺，徹底消滅「看 A 管、調 B 管」的致命錯誤。
+                                <p class="en-text" style="margin-top: 4px;">Physical Tactile Line Tracing: Mandate that before administration, nurses must run their fingers "from the IV bag, down the tubing, all the way to the patient's IV cannula." Combining touch and sight entirely eliminates the fatal "look at line A, adjust line B" error.</p>
+                            </li>
+                            <li class="zh-text"><span class="hl-purple">雙向口頭交班確認 (Two-way Verbal Handover)：</span>在護理交班時，雙方必須站在點滴架前，逐一指認目前懸掛的藥品名稱與滴數。交班者說出設定，接班者看著滴注室(Drip chamber)覆誦確認，不可只在護理站看病歷交班。
+                                <p class="en-text" style="margin-top: 4px;">Two-way Verbal Handover: During shift changes, both nurses must stand at the IV pole, pointing out each hanging drug and its drip rate. The outgoing nurse states the setting, the incoming verifies by looking at the drip chamber and repeating it. Desk-only handovers are prohibited.</p>
+                            </li>
+                        </ol>
+                    </div>
+
+                    <div class="rating-box">
+                        <h4>臨床可複製性評分 <span class="en-text" style="font-size: 0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Reproducibility Rating</span></h4>
+                        <div class="stars">★★★★★ (5/5)</div>
+                        <p class="zh-text" style="font-size: 0.95rem; margin:0;">觸摸追溯法是零成本的終極防錯手段，比肉眼檢查更可靠，能立刻在病房全面實施。</p>
+                        <p class="en-text" style="color:#cbd5e1; margin: 4px 0 0 0;">Tactile tracing is a zero-cost ultimate poka-yoke method, more reliable than visual checks, and can be implemented hospital-wide immediately.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== Paper 8 ==================== -->
+        <section id="paper8" class="content-section">
+            <h2 class="paper-title">Effectiveness of Interventions for Reducing Interruptions During Medication Administration: A Systematic Review</h2>
+            <h3 class="paper-title-zh">減少給藥期間中斷之介入措施的有效性：系統性回顧</h3>
+            <p class="paper-meta">Zhang et al. (2025) | Worldviews on Evidence-Based Nursing</p>
+
+            <div class="table-responsive">
+                <table class="pico-table">
+                    <tr>
+                        <th>P (對象) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Population</span></th>
+                        <td>執行給藥流程之護理人員 <span class="pico-en">Nurses performing medication administration</span></td>
+                    </tr>
+                    <tr>
+                        <th>I (介入) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Intervention</span></th>
+                        <td>減少中斷的預防性與回應性措施 <span class="pico-en">Preventive & responsive interruption reduction measures</span></td>
+                    </tr>
+                    <tr>
+                        <th>C (對照) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Comparison</span></th>
+                        <td>常規環境 (無干預) <span class="pico-en">Standard environment (no intervention)</span></td>
+                    </tr>
+                    <tr>
+                        <th>O (結果) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Outcome</span></th>
+                        <td>給藥中斷率與相關錯誤率 <span class="pico-en">Interruption rates and related MAE rates</span></td>
+                    </tr>
+                </table>
+            </div>
+
+            <div class="split-layout">
+                <div class="column">
+                    <h3 class="column-title">重點摘要與文獻擷取</h3>
+                    <div class="column-title-en">Key Summary & Excerpts</div>
+                    
+                    <p class="zh-text"><span class="hl-yellow">本系統性回顧嚴格評估了旨在減少給藥期間中斷的各種介入措施。</span> <span class="hl-red">文獻指出，中斷與分心是破壞認知連貫性、導致給藥錯誤 (MAEs) 的最主要人為因素之一，特別是在複雜的靜脈藥物計算時。</span></p>
+                    <p class="en-text">This systematic review rigorously evaluates interventions aimed at reducing interruptions during medication administration. Literature indicates interruptions and distractions are primary human factors breaking cognitive flow and causing MAEs, especially during complex IV drug calculations.</p>
+
+                    <p class="zh-text"><span class="hl-blue">有效的預防策略多為低成本的視覺干預，包含：穿著「請勿打擾」高能見度背心 (No-interruption vests/tabards)、設立護理站專屬安靜區，以及對病患家屬推廣全院意識宣導。</span></p>
+                    <p class="en-text">Effective preventive strategies are mostly low-cost visual interventions, including: wearing "Do Not Disturb" high-visibility vests/tabards, establishing dedicated quiet zones at nursing stations, and promoting hospital-wide awareness campaigns for patients' families.</p>
+
+                    <p class="zh-text"><span class="hl-green">分析結果顯示，這些視覺阻斷介入能顯著降低護理人員被家屬、醫師或其他同事打斷的頻率，進而降低錯誤率。</span> <span class="hl-purple">然而，實施初期的最大障礙通常是醫療團隊內部的文化抗拒（如醫師習慣隨時詢問病情），這需要強大的管理層支持來重塑「無菌駕駛艙 (Sterile Cockpit)」文化。</span></p>
+                    <p class="en-text">Analysis shows these visual blocking interventions significantly reduce interruption frequency by families, doctors, or colleagues, subsequently lowering error rates. However, the initial hurdle is often internal cultural resistance (e.g., doctors used to inquiring anytime), requiring strong management support to reshape a "Sterile Cockpit" culture.</p>
+                </div>
+
+                <div class="column">
+                    <h3 class="column-title">專家深度批註</h3>
+                    <div class="column-title-en">Expert Annotations</div>
+                    
+                    <div class="expert-note">
+                        <h4>邏輯分析 <span class="en-text" style="font-size: 0.8em; color:#64748b; font-weight:normal; margin:0;">Logical Analysis</span></h4>
+                        <p class="zh-text">當缺乏電腦系統自動攔截錯誤時，護理師的大腦就是唯一的運算器。打斷正在計算劑量的護理師，如同拔掉運作中電腦的電源。視覺阻斷法能利用社會心理學，產生無形的防護罩。</p>
+                        <p class="en-text">Without computer systems intercepting errors, the nurse's brain is the sole processor. Interrupting a dose-calculating nurse is like pulling the plug on a running computer. Visual blocking utilizes social psychology to create an invisible shield.</p>
+                    </div>
+                    
+                    <div class="alt-plan">
+                        <h4>【臨床替代方案】</h4>
+                        <div class="en-text" style="font-size: 0.9em; color:#166534; margin: 0 0 12px 0; font-weight: bold;">Clinical Alternative Plans</div>
+                        
+                        <p class="zh-text" style="font-weight: 700;">針對無 BCMA 與無 Smart Pump 設備的對策：</p>
+                        <ol style="margin-left: 20px; margin-top: 10px;">
+                            <li class="zh-text"><span class="hl-blue">推行「給藥專屬防護背心」：</span>採購螢光黃色背心，背後印有大字「給藥中，危急情況外請勿打擾」。規定護理師推藥車出發前必須穿上，形成強烈的視覺結界，有效阻擋非緊急的家屬問路或同事閒聊。
+                                <p class="en-text" style="margin-top: 4px;">Implement "Medication Admin Vests": Procure fluorescent yellow vests printed with "Administering Meds: Do Not Disturb Except Emergencies." Nurses must wear them before taking the med cart out, forming a strong visual boundary stopping casual inquiries.</p>
+                            </li>
+                            <li class="zh-text"><span class="hl-purple">每日「給藥靜默時間」廣播：</span>仿效航空業起降規則。在病房發藥尖峰時段（如早上 9 點），由書記廣播：「現在是護理師專注給藥時間，為維護用藥安全，請家屬暫緩非緊急詢問」。
+                                <p class="en-text" style="margin-top: 4px;">Daily "Silent Admin Hour" Broadcasts: Emulating aviation rules. During peak admin hours (e.g., 9 AM), the clerk broadcasts: "This is focused medication time for nurses. For safety, please hold non-urgent inquiries."</p>
+                            </li>
+                        </ol>
+                    </div>
+
+                    <div class="rating-box">
+                        <h4>臨床可複製性評分 <span class="en-text" style="font-size: 0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Reproducibility Rating</span></h4>
+                        <div class="stars">★★★★★ (5/5)</div>
+                        <p class="zh-text" style="font-size: 0.95rem; margin:0;">一件反光背心不到台幣 100 元，帶來的注意力保護效益卻無可估量，是 CP 值最高的防錯法。</p>
+                        <p class="en-text" style="color:#cbd5e1; margin: 4px 0 0 0;">A reflective vest costs pennies but provides immeasurable attention-protection benefits, offering the highest ROI for mistake-proofing.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== Paper 9 ==================== -->
+        <section id="paper9" class="content-section">
+            <h2 class="paper-title">Assessing the Effectiveness of Interventions Implemented by Nurses to Reduce Medication Administration Errors in Hospitalised Acute Adult Patient Settings...</h2>
+            <h3 class="paper-title-zh">評估護理師主導之介入措施對減少成人急性病房給藥錯誤之成效</h3>
+            <p class="paper-meta">Eze et al. (2025) | Journal of Clinical Nursing</p>
+
+            <div class="table-responsive">
+                <table class="pico-table">
+                    <tr>
+                        <th>P (對象) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Population</span></th>
+                        <td>急性病房之成人住院患者 <span class="pico-en">Adult inpatients in acute wards</span></td>
+                    </tr>
+                    <tr>
+                        <th>I (介入) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Intervention</span></th>
+                        <td>護理師主導與執行之介入措施 <span class="pico-en">Nurse-led and implemented interventions</span></td>
+                    </tr>
+                    <tr>
+                        <th>C (對照) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Comparison</span></th>
+                        <td>未介入前或標準護理對照組 <span class="pico-en">Pre-intervention or standard care control</span></td>
+                    </tr>
+                    <tr>
+                        <th>O (結果) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Outcome</span></th>
+                        <td>給藥錯誤發生率顯著降低 <span class="pico-en">Significant reduction in MAE incidence</span></td>
+                    </tr>
+                </table>
+            </div>
+
+            <div class="split-layout">
+                <div class="column">
+                    <h3 class="column-title">重點摘要與文獻擷取</h3>
+                    <div class="column-title-en">Key Summary & Excerpts</div>
+                    
+                    <p class="zh-text"><span class="hl-yellow">本系統性回顧與統合分析旨在精確評估「由護理師主導」的介入措施對降低 MAEs 的效果。</span> <span class="hl-red">給藥錯誤是極高風險的病人安全問題，會造成傷害、延遲康復並大幅增加醫院成本。</span></p>
+                    <p class="en-text">This systematic review and meta-analysis accurately assesses the effect of "nurse-led" interventions in reducing MAEs. Medication errors are extreme high-risk patient safety issues that cause harm, delay recovery, and inflate hospital costs.</p>
+
+                    <p class="zh-text">研究特別指出，護理人員是給藥流程的最終把關者。<span class="hl-blue">最有效且護理師能主動掌控的策略包含：情境模擬培訓 (Simulation-based usability training)、紙本查核表，以及單位內的持續繼續教育 (Continuing education)。</span></p>
+                    <p class="en-text">The study specifically notes nurses as the final gatekeepers. The most effective strategies within proactive nursing control include: simulation-based usability training, paper checklists, and continuous on-unit education.</p>
+
+                    <p class="zh-text"><span class="hl-green">統合數據證實，這些非科技依賴的護理主導介入，能將給藥錯誤的勝算比 (Odds Ratio) 顯著降低。</span> <span class="hl-purple">然而實務上的挑戰在於維持成效：若缺乏定期的重溫訓練與友善的通報環境，專案結束後極易產生效果衰退 (Wash-out effect)，人員會退回舊有習慣。</span></p>
+                    <p class="en-text">Meta-analysis confirms these non-tech dependent nurse-led interventions significantly lower the MAE Odds Ratio. However, the practical challenge lies in sustaining efficacy: without regular refresher training and a friendly reporting environment, a wash-out effect easily occurs post-project, reverting staff to old habits.</p>
+                </div>
+
+                <div class="column">
+                    <h3 class="column-title">專家深度批註</h3>
+                    <div class="column-title-en">Expert Annotations</div>
+                    
+                    <div class="expert-note">
+                        <h4>邏輯分析 <span class="en-text" style="font-size: 0.8em; color:#64748b; font-weight:normal; margin:0;">Logical Analysis</span></h4>
+                        <p class="zh-text">當醫院無力購買智慧防錯設備時，我們最大的資本就是「專業人力」。透過系統化的模擬培訓，強化護理師大腦的「內建防呆機制」，讓他們具備敏銳的風險嗅覺，主動攔截錯誤。</p>
+                        <p class="en-text">When a hospital cannot afford smart mistake-proofing equipment, our greatest capital is "professional human resources." Systematic simulation training strengthens the nurse's "built-in mental poka-yoke," sharpening their risk-sensing abilities to intercept errors proactively.</p>
+                    </div>
+                    
+                    <div class="alt-plan">
+                        <h4>【臨床替代方案】</h4>
+                        <div class="en-text" style="font-size: 0.9em; color:#166534; margin: 0 0 12px 0; font-weight: bold;">Clinical Alternative Plans</div>
+                        
+                        <p class="zh-text" style="font-weight: 700;">針對無 BCMA 與無 Smart Pump 設備的對策：</p>
+                        <ol style="margin-left: 20px; margin-top: 10px;">
+                            <li class="zh-text"><span class="hl-blue">設置「錯誤體驗密室」模擬訓練 (Room of Horrors)：</span>在空病房內佈置一個模擬假人，故意設定 5 到 8 個隱藏的給藥危險（例如：點滴管內有氣泡、標籤日期過期、安瓿長得像卻拿錯）。讓護理師進去「找碴」，透過體驗式學習加深防錯記憶。
+                                <p class="en-text" style="margin-top: 4px;">"Room of Horrors" Simulation: Set up a mannequin in an empty room with 5-8 deliberately hidden medication hazards (e.g., air bubbles, expired tags, look-alike ampoules). Let nurses hunt for errors, deepening mistake-proofing memory through experiential learning.</p>
+                            </li>
+                            <li class="zh-text"><span class="hl-purple">床邊給藥安全查核小卡 (Bedside Safety Cards)：</span>將「三讀五對」轉化為具體的口語查核清單，印成防水小卡掛在識別證上。強迫新進護理師在給予靜脈高警示藥物前，對著學姊或病人大聲朗讀卡片內容以完成確認。
+                                <p class="en-text" style="margin-top: 4px;">Bedside Safety Checklist Cards: Translate the "5 Rights" into an actionable verbal checklist, printed on waterproof badge cards. Force junior nurses to read it aloud to seniors or patients before administering high-alert IV meds.</p>
+                            </li>
+                        </ol>
+                    </div>
+
+                    <div class="rating-box">
+                        <h4>臨床可複製性評分 <span class="en-text" style="font-size: 0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Reproducibility Rating</span></h4>
+                        <div class="stars">★★★★☆ (4/5)</div>
+                        <p class="zh-text" style="font-size: 0.95rem; margin:0;">「錯誤體驗密室」設計有趣且警醒力極高，只需利用現有耗材即可建置，學習成效遠勝傳統簡報授課。</p>
+                        <p class="en-text" style="color:#cbd5e1; margin: 4px 0 0 0;">The "Room of Horrors" is engaging with high alerting power, buildable using existing supplies, and vastly outperforms traditional PowerPoint lectures in learning outcomes.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== Paper 10 ==================== -->
+        <section id="paper10" class="content-section">
+            <h2 class="paper-title">Evolution of Intravenous Medication Errors and Preventive Systemic Defenses in Hospital Settings: A Narrative Review</h2>
+            <h3 class="paper-title-zh">醫院環境中靜脈給藥錯誤與預防性系統防禦之演進：敘事回顧</h3>
+            <p class="paper-meta">Kuitunen et al. (2022) | Journal of Patient Safety</p>
+
+            <div class="table-responsive">
+                <table class="pico-table">
+                    <tr>
+                        <th>P (對象) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Population</span></th>
+                        <td>醫院臨床給藥環境與系統 <span class="pico-en">Hospital clinical administration environment/systems</span></td>
+                    </tr>
+                    <tr>
+                        <th>I (介入) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Intervention</span></th>
+                        <td>建立系統性防禦機制 (Systemic Defenses) <span class="pico-en">Establishing systemic defense mechanisms</span></td>
+                    </tr>
+                    <tr>
+                        <th>C (對照) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Comparison</span></th>
+                        <td>過去之文獻與錯誤處理模式 <span class="pico-en">Previous literature and error handling models</span></td>
+                    </tr>
+                    <tr>
+                        <th>O (結果) <br><span class="en-text" style="font-size:0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Outcome</span></th>
+                        <td>靜脈給藥錯誤之系統成因與防禦演進 <span class="pico-en">Evolution of IV error systemic causes & defenses</span></td>
+                    </tr>
+                </table>
+            </div>
+
+            <div class="split-layout">
+                <div class="column">
+                    <h3 class="column-title">重點摘要與文獻擷取</h3>
+                    <div class="column-title-en">Key Summary & Excerpts</div>
+                    
+                    <p class="zh-text"><span class="hl-yellow">本敘事回顧基於 Reason 的系統風險管理理論（乳酪理論），探討醫院中靜脈給藥錯誤及其系統防禦策略的演進趨勢。</span></p>
+                    <p class="en-text">Based on Reason's systemic risk management theory (Swiss Cheese Model), this narrative review explores the evolutionary trends of IV MAEs and their systemic defense strategies in hospitals.</p>
+
+                    <p class="zh-text"><span class="hl-red">分析顯示，現代醫院中極高比例的給藥錯誤，仍然集中在最依賴人力的「給藥 (Administration)」與「配製 (Preparation)」這兩個終端階段。</span> <span class="hl-blue">研究強調，現代病人安全已經從「指責個人疏失」轉向必須建立多層次的「系統性防禦」。包含前瞻性風險管理工具的應用、以及流程步驟的極簡標準化。</span></p>
+                    <p class="en-text">Analysis shows a high proportion of MAEs still concentrate in the most labor-dependent terminal phases: "Administration" and "Preparation." The study emphasizes modern patient safety shifting from "blaming individual negligence" to establishing multi-layered "systemic defenses," including applying prospective risk tools and minimalist process standardization.</p>
+
+                    <p class="zh-text"><span class="hl-green">推動前瞻性風險分析（如 FMEA），能有效在錯誤發生前，辨識出工作流程中潛在的失效模式並加以阻絕。</span> <span class="hl-purple">總結來說，在資源匱乏、缺乏昂貴電子系統防護的醫院，我們更應該厚植「人為培訓與流程設計」這兩層防護網，以彌補硬體切口的不足。</span></p>
+                    <p class="en-text">Promoting prospective risk analysis (e.g., FMEA) effectively identifies and blocks potential failure modes in workflows before errors occur. In summary, in under-resourced hospitals lacking expensive electronic safety nets, we must heavily fortify the "human training and process design" layers to compensate for hardware deficiencies.</p>
+                </div>
+
+                <div class="column">
+                    <h3 class="column-title">專家深度批註</h3>
+                    <div class="column-title-en">Expert Annotations</div>
+                    
+                    <div class="expert-note">
+                        <h4>邏輯分析 <span class="en-text" style="font-size: 0.8em; color:#64748b; font-weight:normal; margin:0;">Logical Analysis</span></h4>
+                        <p class="zh-text">系統理論告訴我們，防禦的漏洞（乳酪的洞）總是會對齊。如果我們沒有 BCMA 這種「硬防禦」，就必須加強 SOP 稽核與通報文化的「軟防禦」。從被動檢討轉向主動預防，是無設備醫院自救的根本之道。</p>
+                        <p class="en-text">Systems theory tells us defense holes (Swiss cheese holes) align eventually. If we lack "hard defenses" like BCMA, we must strengthen "soft defenses" like SOP audits and reporting cultures. Shifting from reactive reviews to proactive prevention is the fundamental survival tactic for non-automated hospitals.</p>
+                    </div>
+                    
+                    <div class="alt-plan">
+                        <h4>【臨床替代方案】</h4>
+                        <div class="en-text" style="font-size: 0.9em; color:#166534; margin: 0 0 12px 0; font-weight: bold;">Clinical Alternative Plans</div>
+                        
+                        <p class="zh-text" style="font-weight: 700;">針對無 BCMA 與無 Smart Pump 設備的對策：</p>
+                        <ol style="margin-left: 20px; margin-top: 10px;">
+                            <li class="zh-text"><span class="hl-blue">導入基層 FMEA (失效模式與效應分析) 討論：</span>不需要複雜的表單，只需在每月的病房會議中拋出一個情境：「如果今天胰島素給錯了，可能會發生在哪個環節？」，讓第一線人員集思廣益找出流程漏洞並建立新規則。
+                                <p class="en-text" style="margin-top: 4px;">Introduce Grassroots FMEA Discussions: No complex forms needed. Simply pose a scenario in monthly ward meetings: "If an insulin error happens today, at which step would it likely occur?" Let frontline staff brainstorm vulnerabilities and create new rules.</p>
+                            </li>
+                            <li class="zh-text"><span class="hl-purple">建立「掃碼式」異常近涉通報 (QR-Code Near-Miss Reporting)：</span>將繁瑣的異常通報表單簡化為一個掃描 QR Code 就能填寫的匿名 Google 表單。鼓勵護理師通報「差一點就打錯藥 (Near-Miss)」的事件，藉此收集大數據來修補系統破口。
+                                <p class="en-text" style="margin-top: 4px;">QR-Code Near-Miss Reporting: Simplify tedious incident forms into an anonymous Google Form accessible via QR code. Encourage nurses to report "Near-Misses," using this localized big data to patch system vulnerabilities.</p>
+                            </li>
+                        </ol>
+                    </div>
+
+                    <div class="rating-box">
+                        <h4>臨床可複製性評分 <span class="en-text" style="font-size: 0.8em; font-weight:normal; margin:0; color:#cbd5e1;">Reproducibility Rating</span></h4>
+                        <div class="stars">★★★★★ (5/5)</div>
+                        <p class="zh-text" style="font-size: 0.95rem; margin:0;">由下而上的風險意識與友善的近涉通報系統，是建立醫院強大安全網的核心，完全零成本。</p>
+                        <p class="en-text" style="color:#cbd5e1; margin: 4px 0 0 0;">Bottom-up risk awareness and a friendly near-miss reporting system are the zero-cost core to building a hospital's robust safety net.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+</main>
+
+<script>
+    // 手機版：切換側邊欄的顯示/隱藏
+    function toggleSidebar() {
+        const sidebar = document.getElementById('sidebar');
+        const overlay = document.querySelector('.sidebar-overlay');
+        sidebar.classList.toggle('open');
+        overlay.classList.toggle('active');
+    }
+
+    // Tab 切換邏輯
+    function switchTab(element, tabId) {
+        const sections = document.querySelectorAll('.content-section');
+        sections.forEach(section => section.classList.remove('active'));
+        
+        const navItems = document.querySelectorAll('.nav-item');
+        navItems.forEach(item => item.classList.remove('active'));
+
+        const selectedSection = document.getElementById(tabId);
+        if(selectedSection) {
+            selectedSection.classList.add('active');
+            
+            if(element && !element.classList.contains('disabled')){
+                element.classList.add('active');
+            }
+        }
+        
+        // 切換 Tab 後自動將主內容區滾回最上方
+        document.getElementById('main-content').scrollTop = 0;
+        
+        // 如果在手機模式下，點擊選單後自動關閉側邊欄
+        if(window.innerWidth <= 768) {
+            toggleSidebar();
+        }
+    }
+
+    // 點擊圖例，滾動到該顏色高亮區塊的邏輯
+    function scrollToHighlight(highlightClass) {
+        // 先找到目前正在顯示 (active) 的文獻區塊
+        const activeSection = document.querySelector('.content-section.active');
+        if (!activeSection) return;
+
+        // 在該篇文獻中，尋找第一個擁有此顏色 class 的元素
+        const targetElement = activeSection.querySelector('.' + highlightClass);
+        
+        if (targetElement) {
+            // 計算元素相對於 .main-content 頂部的距離
+            const mainContent = document.getElementById('main-content');
+            const targetPosition = targetElement.getBoundingClientRect().top + mainContent.scrollTop - mainContent.getBoundingClientRect().top - 180;
+            
+            // 執行平滑滾動
+            mainContent.scrollTo({
+                top: targetPosition,
+                behavior: 'smooth'
+            });
+
+            // 為找到的目標元素加上短暫的閃爍效果
+            targetElement.style.transition = 'background-color 0.3s ease';
+            targetElement.style.filter = 'brightness(0.85)'; 
+            
+            setTimeout(() => {
+                targetElement.style.filter = 'none';
+            }, 800);
+        }
+    }
+</script>
+</body>
+</html>
